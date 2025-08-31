@@ -1,0 +1,103 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: fraud-detection
+  
+  # Database configuration - MySQL (unified with application.properties)
+  datasource:
+    url: jdbc:mysql://61.145.128.105:8806/hsbc_fraud_detection?useSSL=false&serverTimezone=UTC&characterEncoding=utf8&allowPublicKeyRetrieval=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${DB_USERNAME:fraud_user}
+    password: ${DB_PASSWORD:secure_password@fraud_hsbc}
+  
+  jpa:
+    database-platform: org.hibernate.dialect.MySQL57Dialect # for mysql 8 org.hibernate.dialect.MySQL8Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  
+  # H2 Console (for development)
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  
+  # Redis configuration
+  redis:
+    enabled: ${REDIS_ENABLED:false}
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    timeout: 2000ms
+    jedis:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+
+# RocketMQ configuration
+rocketmq:
+  enabled: ${ROCKETMQ_ENABLED:true}
+  name-server: ${ROCKETMQ_NAME_SERVER:rmq-cn-lf64exvtf07.cn-shenzhen.rmq.aliyuncs.com:8080}
+  instance-id: ${ROCKETMQ_INSTANCE_ID:rmq-cn-lf64exvtf07}
+  producer:
+    group: ${ROCKETMQ_PRODUCER_GROUP:fraud-detection-producer-group}
+    topic: ${ROCKETMQ_PRODUCER_TOPIC:transaction-topic}
+  consumer:
+    topic: ${ROCKETMQ_CONSUMER_TOPIC:transaction-topic}
+    group: ${ROCKETMQ_CONSUMER_GROUP:fraud-detection-consumer-group}
+  access-key: ${ROCKETMQ_ACCESS_KEY:your_aliyun_access_key}
+  secret-key: ${ROCKETMQ_SECRET_KEY:your_aliyun_secret_key}
+
+# Alibaba Cloud Log Service configuration
+aliyun:
+  log:
+    endpoint: ${ALIYUN_LOG_ENDPOINT:cn-shenzhen.log.aliyuncs.com}
+    access-key: ${ALIYUN_LOG_ACCESS_KEY:your_aliyun_log_access_key}
+    secret-key: ${ALIYUN_LOG_SECRET_KEY:your_aliyun_log_secret_key}
+    project: ${ALIYUN_LOG_PROJECT:log-services-fraud-detection}
+    logstore: ${ALIYUN_LOG_LOGSTORE:logstore-fraud-detection}
+
+# Fraud detection rules
+fraud:
+  detection:
+    amount-threshold: 10000.0
+    suspicious-accounts: account1,account2,account3
+
+# JWT Security configuration
+jwt:
+  secret: ${JWT_SECRET:mySecretKeyForFraudDetection}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+# Eureka configuration (disabled for local development)
+eureka:
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
+
+# Zipkin configuration (disabled for local development)
+spring.zipkin:
+  enabled: false
+spring.sleuth:
+  zipkin:
+    enabled: false
+
+# Management endpoints
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+# Logging
+logging:
+  level:
+    root: INFO
+    com.hsbc.fraud: DEBUG
+    org.springframework.security: DEBUG

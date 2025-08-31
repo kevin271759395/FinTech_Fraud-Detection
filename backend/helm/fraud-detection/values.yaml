@@ -1,0 +1,158 @@
+# Default values for fraud-detection
+replicaCount: 3
+
+image:
+  repository: fraud-detection
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext:
+  fsGroup: 2000
+
+securityContext:
+  capabilities:
+    drop:
+    - ALL
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 1000
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/rate-limit: "100"
+  hosts:
+    - host: fraud-detection.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: fraud-detection-tls
+      hosts:
+        - fraud-detection.local
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 1Gi
+  requests:
+    cpu: 250m
+    memory: 512Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+# Application configuration
+config:
+  fraud:
+    detection:
+      amountThreshold: 10000.0
+      suspiciousAccounts: "SUSP001,SUSP002,SUSP003"
+  
+  jwt:
+    secret: "mySecretKeyForFraudDetection"
+    expiration: 86400000
+  
+  redis:
+    enabled: true
+    host: "redis-master"
+    port: 6379
+
+# Database configuration
+mysql:
+  enabled: true
+  auth:
+    rootPassword: "rootpassword"
+    database: "fraud_detection"
+    username: "fraud_user"
+    password: "fraud_password"
+  primary:
+    persistence:
+      enabled: true
+      size: 8Gi
+
+# Redis configuration
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    password: "redispassword"
+  master:
+    persistence:
+      enabled: true
+      size: 8Gi
+
+# Message Queue configuration
+rocketmq:
+  enabled: true
+  nameServer: "rocketmq-nameserver:9876"
+  producer:
+    group: "fraud-detection-producer-group"
+    topic: "transaction-topic"
+  consumer:
+    topic: "transaction-topic"
+    group: "fraud-detection-consumer-group"
+  # Sensitive credentials (should be overridden in production)
+  accessKey: "your_rocketmq_access_key"
+  secretKey: "your_rocketmq_secret_key"
+
+# Alibaba Cloud Log Service configuration
+aliyun:
+  log:
+    enabled: true
+    endpoint: "cn-shenzhen.log.aliyuncs.com"
+    project: "log-services-fraud-detection"
+    logstore: "logstore-fraud-detection"
+    # Sensitive credentials (should be overridden in production)
+    accessKey: "your_aliyun_log_access_key"
+    secretKey: "your_aliyun_log_secret_key"
+
+# Monitoring
+monitoring:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    path: /actuator/prometheus
+
+# Health checks
+healthCheck:
+  livenessProbe:
+    initialDelaySeconds: 60
+    periodSeconds: 30
+    timeoutSeconds: 10
+    failureThreshold: 3
+  readinessProbe:
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3

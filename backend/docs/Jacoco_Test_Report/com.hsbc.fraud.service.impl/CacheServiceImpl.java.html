@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CacheServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">fraud-detection</a> &gt; <a href="index.source.html" class="el_package">com.hsbc.fraud.service.impl</a> &gt; <span class="el_source">CacheServiceImpl.java</span></div><h1>CacheServiceImpl.java</h1><pre class="source lang-java linenums">package com.hsbc.fraud.service.impl;
+
+import com.hsbc.fraud.model.Account;
+import com.hsbc.fraud.model.RiskReason;
+import com.hsbc.fraud.service.CacheService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.stereotype.Service;
+
+import java.util.concurrent.TimeUnit;
+
+@Service
+@ConditionalOnProperty(name = &quot;spring.redis.enabled&quot;, havingValue = &quot;true&quot;)
+<span class="fc" id="L17">public class CacheServiceImpl implements CacheService {</span>
+
+    @Autowired
+    private RedisTemplate&lt;String, Object&gt; redisTemplate;
+
+    private static final String ACCOUNT_KEY_PREFIX = &quot;account:&quot;;
+    private static final String RISK_REASON_KEY_PREFIX = &quot;risk_reason:&quot;;
+    private static final long CACHE_TTL = 3600; // 1 hour
+
+    @Override
+    public void cacheAccountInfo(String accountId, String name, String email) {
+<span class="fc" id="L28">        Account account = new Account();</span>
+<span class="fc" id="L29">        account.setAccountId(accountId);</span>
+<span class="fc" id="L30">        account.setName(name);</span>
+<span class="fc" id="L31">        account.setEmail(email);</span>
+<span class="fc" id="L32">        redisTemplate.opsForValue().set(ACCOUNT_KEY_PREFIX + accountId, account, CACHE_TTL, TimeUnit.SECONDS);</span>
+<span class="fc" id="L33">    }</span>
+
+    @Override
+    public Account getAccountInfo(String accountId) {
+<span class="fc" id="L37">        return (Account) redisTemplate.opsForValue().get(ACCOUNT_KEY_PREFIX + accountId);</span>
+    }
+
+    @Override
+    public void evictAccountInfo(String accountId) {
+<span class="fc" id="L42">        redisTemplate.delete(ACCOUNT_KEY_PREFIX + accountId);</span>
+<span class="fc" id="L43">    }</span>
+
+    @Override
+    public void cacheRiskReason(RiskReason riskReason) {
+<span class="fc" id="L47">        redisTemplate.opsForValue().set(RISK_REASON_KEY_PREFIX + riskReason.getId(), riskReason, CACHE_TTL, TimeUnit.SECONDS);</span>
+<span class="fc" id="L48">    }</span>
+
+    @Override
+    public RiskReason getRiskReason(Long id) {
+<span class="fc" id="L52">        return (RiskReason) redisTemplate.opsForValue().get(RISK_REASON_KEY_PREFIX + id);</span>
+    }
+
+    @Override
+    public void evictRiskReason(Long id) {
+<span class="nc" id="L57">        redisTemplate.delete(RISK_REASON_KEY_PREFIX + id);</span>
+<span class="nc" id="L58">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

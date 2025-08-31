@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AlibabaLogService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">fraud-detection</a> &gt; <a href="index.source.html" class="el_package">com.hsbc.fraud.integration</a> &gt; <span class="el_source">AlibabaLogService.java</span></div><h1>AlibabaLogService.java</h1><pre class="source lang-java linenums">package com.hsbc.fraud.integration;
+
+import com.aliyun.openservices.log.Client;
+import com.aliyun.openservices.log.common.LogContent;
+import com.aliyun.openservices.log.common.LogItem;
+import com.aliyun.openservices.log.exception.LogException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import javax.annotation.PostConstruct;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+
+@Component
+<span class="fc" id="L18">public class AlibabaLogService {</span>
+
+<span class="fc" id="L20">    private static final Logger logger = LoggerFactory.getLogger(AlibabaLogService.class);</span>
+
+    @Value(&quot;${aliyun.log.endpoint}&quot;)
+    private String endpoint;
+
+    @Value(&quot;${aliyun.log.access-key}&quot;)
+    private String accessKey;
+
+    @Value(&quot;${aliyun.log.secret-key}&quot;)
+    private String secretKey;
+
+    @Value(&quot;${aliyun.log.project}&quot;)
+    private String project;
+
+    @Value(&quot;${aliyun.log.logstore}&quot;)
+    private String logstore;
+
+    private Client logClient;
+
+    @PostConstruct
+    public void init() {
+        try {
+            // 初始化日志客户端
+<span class="fc" id="L43">            logClient = new Client(endpoint, accessKey, secretKey);</span>
+<span class="fc" id="L44">            logger.info(&quot;Alibaba Cloud Log Service client initialized successfully&quot;);</span>
+<span class="nc" id="L45">        } catch (Exception e) {</span>
+<span class="nc" id="L46">            logger.error(&quot;Failed to initialize Alibaba Cloud Log Service client&quot;, e);</span>
+<span class="fc" id="L47">        }</span>
+<span class="fc" id="L48">    }</span>
+
+    /**
+     * 记录欺诈事件日志
+     * @param transactionId 交易ID
+     * @param accountId 账户ID
+     * @param amount 交易金额
+     * @param message 日志消息
+     */
+    public void logFraudEvent(String transactionId, String accountId, String amount, String message) {
+        try {
+<span class="nc" id="L59">            List&lt;LogItem&gt; logItems = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L60">            LogItem logItem = new LogItem((int) (new Date().getTime() / 1000));</span>
+            
+<span class="nc" id="L62">            logItem.PushBack(&quot;event_type&quot;, &quot;FRAUD_DETECTED&quot;);</span>
+<span class="nc" id="L63">            logItem.PushBack(&quot;transaction_id&quot;, transactionId);</span>
+<span class="nc" id="L64">            logItem.PushBack(&quot;account_id&quot;, accountId);</span>
+<span class="nc" id="L65">            logItem.PushBack(&quot;amount&quot;, amount);</span>
+<span class="nc" id="L66">            logItem.PushBack(&quot;message&quot;, message);</span>
+<span class="nc" id="L67">            logItem.PushBack(&quot;timestamp&quot;, String.valueOf(System.currentTimeMillis()));</span>
+            
+<span class="nc" id="L69">            logItems.add(logItem);</span>
+            
+            // 发送日志到阿里云日志服务
+<span class="nc" id="L72">            logClient.PutLogs(project, logstore, &quot;fraud-detection&quot;, logItems, &quot;&quot;);</span>
+<span class="nc" id="L73">            logger.info(&quot;Fraud event logged to Alibaba Cloud Log Service: {}&quot;, transactionId);</span>
+<span class="nc" id="L74">        } catch (LogException e) {</span>
+<span class="nc" id="L75">            logger.error(&quot;Failed to log fraud event: {}&quot;, transactionId, e);</span>
+<span class="nc" id="L76">        }</span>
+<span class="nc" id="L77">    }</span>
+
+    /**
+     * 记录普通交易日志
+     * @param transactionId 交易ID
+     * @param status 交易状态
+     * @param message 日志消息
+     */
+    public void logTransactionEvent(String transactionId, String status, String message) {
+        try {
+<span class="nc" id="L87">            List&lt;LogItem&gt; logItems = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L88">            LogItem logItem = new LogItem((int) (new Date().getTime() / 1000));</span>
+            
+<span class="nc" id="L90">            logItem.PushBack(&quot;event_type&quot;, &quot;TRANSACTION_PROCESSED&quot;);</span>
+<span class="nc" id="L91">            logItem.PushBack(&quot;transaction_id&quot;, transactionId);</span>
+<span class="nc" id="L92">            logItem.PushBack(&quot;status&quot;, status);</span>
+<span class="nc" id="L93">            logItem.PushBack(&quot;message&quot;, message);</span>
+<span class="nc" id="L94">            logItem.PushBack(&quot;timestamp&quot;, String.valueOf(System.currentTimeMillis()));</span>
+            
+<span class="nc" id="L96">            logItems.add(logItem);</span>
+            
+            // 发送日志到阿里云日志服务
+<span class="nc" id="L99">            logClient.PutLogs(project, logstore, &quot;fraud-detection&quot;, logItems, &quot;&quot;);</span>
+<span class="nc" id="L100">            logger.debug(&quot;Transaction event logged to Alibaba Cloud Log Service: {}&quot;, transactionId);</span>
+<span class="nc" id="L101">        } catch (LogException e) {</span>
+<span class="nc" id="L102">            logger.error(&quot;Failed to log transaction event: {}&quot;, transactionId, e);</span>
+<span class="nc" id="L103">        }</span>
+<span class="nc" id="L104">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

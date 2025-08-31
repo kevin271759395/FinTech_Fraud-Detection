@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MetricsConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">fraud-detection</a> &gt; <a href="index.source.html" class="el_package">com.hsbc.fraud.config</a> &gt; <span class="el_source">MetricsConfig.java</span></div><h1>MetricsConfig.java</h1><pre class="source lang-java linenums">package com.hsbc.fraud.config;
+
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * 监控指标配置类
+ * 配置自定义的业务监控指标
+ */
+@Configuration
+<span class="fc" id="L14">public class MetricsConfig {</span>
+
+    /**
+     * 交易处理计数器
+     */
+    @Bean
+    public Counter transactionProcessedCounter(MeterRegistry meterRegistry) {
+<span class="fc" id="L21">        return Counter.builder(&quot;fraud.transactions.processed&quot;)</span>
+<span class="fc" id="L22">                .description(&quot;Total number of transactions processed&quot;)</span>
+<span class="fc" id="L23">                .tag(&quot;type&quot;, &quot;all&quot;)</span>
+<span class="fc" id="L24">                .register(meterRegistry);</span>
+    }
+
+    /**
+     * 欺诈交易计数器
+     */
+    @Bean
+    public Counter fraudulentTransactionCounter(MeterRegistry meterRegistry) {
+<span class="fc" id="L32">        return Counter.builder(&quot;fraud.transactions.fraudulent&quot;)</span>
+<span class="fc" id="L33">                .description(&quot;Total number of fraudulent transactions detected&quot;)</span>
+<span class="fc" id="L34">                .tag(&quot;type&quot;, &quot;fraud&quot;)</span>
+<span class="fc" id="L35">                .register(meterRegistry);</span>
+    }
+
+    /**
+     * 正常交易计数器
+     */
+    @Bean
+    public Counter normalTransactionCounter(MeterRegistry meterRegistry) {
+<span class="fc" id="L43">        return Counter.builder(&quot;fraud.transactions.normal&quot;)</span>
+<span class="fc" id="L44">                .description(&quot;Total number of normal transactions processed&quot;)</span>
+<span class="fc" id="L45">                .tag(&quot;type&quot;, &quot;normal&quot;)</span>
+<span class="fc" id="L46">                .register(meterRegistry);</span>
+    }
+
+    /**
+     * 交易处理时间计时器
+     */
+    @Bean
+    public Timer transactionProcessingTimer(MeterRegistry meterRegistry) {
+<span class="fc" id="L54">        return Timer.builder(&quot;fraud.transactions.processing.time&quot;)</span>
+<span class="fc" id="L55">                .description(&quot;Time taken to process transactions&quot;)</span>
+<span class="fc" id="L56">                .register(meterRegistry);</span>
+    }
+
+    /**
+     * 欺诈检测时间计时器
+     */
+    @Bean
+    public Timer fraudDetectionTimer(MeterRegistry meterRegistry) {
+<span class="fc" id="L64">        return Timer.builder(&quot;fraud.detection.time&quot;)</span>
+<span class="fc" id="L65">                .description(&quot;Time taken for fraud detection&quot;)</span>
+<span class="fc" id="L66">                .register(meterRegistry);</span>
+    }
+
+    /**
+     * 数据库操作时间计时器
+     */
+    @Bean
+    public Timer databaseOperationTimer(MeterRegistry meterRegistry) {
+<span class="fc" id="L74">        return Timer.builder(&quot;fraud.database.operation.time&quot;)</span>
+<span class="fc" id="L75">                .description(&quot;Time taken for database operations&quot;)</span>
+<span class="fc" id="L76">                .register(meterRegistry);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

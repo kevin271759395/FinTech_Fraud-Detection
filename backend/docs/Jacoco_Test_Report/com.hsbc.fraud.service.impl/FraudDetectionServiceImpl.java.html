@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FraudDetectionServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">fraud-detection</a> &gt; <a href="index.source.html" class="el_package">com.hsbc.fraud.service.impl</a> &gt; <span class="el_source">FraudDetectionServiceImpl.java</span></div><h1>FraudDetectionServiceImpl.java</h1><pre class="source lang-java linenums">package com.hsbc.fraud.service.impl;
+
+import com.hsbc.fraud.model.Transaction;
+import com.hsbc.fraud.service.FraudDetectionService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import javax.annotation.PostConstruct;
+import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
+@Service
+<span class="fc" id="L17">public class FraudDetectionServiceImpl implements FraudDetectionService {</span>
+
+<span class="fc" id="L19">    private static final Logger logger = LoggerFactory.getLogger(FraudDetectionServiceImpl.class);</span>
+
+    @Value(&quot;${fraud.detection.amount-threshold}&quot;)
+    private double amountThreshold;
+
+    @Value(&quot;${fraud.detection.suspicious-accounts}&quot;)
+    private String suspiciousAccountsConfig;
+
+    private Set&lt;String&gt; suspiciousAccounts;
+
+    @PostConstruct
+    public void init() {
+        // 初始化可疑账户集合
+<span class="fc" id="L32">        suspiciousAccounts = new HashSet&lt;&gt;(Arrays.asList(suspiciousAccountsConfig.split(&quot;,&quot;)));</span>
+<span class="fc" id="L33">        logger.info(&quot;Fraud detection service initialized with amount threshold: {}&quot;, amountThreshold);</span>
+<span class="fc" id="L34">        logger.info(&quot;Suspicious accounts loaded: {}&quot;, suspiciousAccounts.size());</span>
+<span class="fc" id="L35">    }</span>
+
+    @Override
+    public boolean detectFraud(Transaction transaction) {
+<span class="fc" id="L39">        logger.debug(&quot;Checking transaction {} for fraud&quot;, transaction.getTransactionId());</span>
+        
+        // 规则1：检查交易金额是否超过阈值
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (transaction.getAmount().compareTo(BigDecimal.valueOf(amountThreshold)) &gt; 0) {</span>
+<span class="fc" id="L43">            logger.warn(&quot;Transaction {} exceeds amount threshold of {}&quot;, </span>
+<span class="fc" id="L44">                        transaction.getTransactionId(), amountThreshold);</span>
+<span class="fc" id="L45">            return true;</span>
+        }
+
+        // 规则2：检查交易是否来自可疑账户
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (suspiciousAccounts.contains(transaction.getAccountId()) || </span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">            suspiciousAccounts.contains(transaction.getRecipientAccountId())) {</span>
+<span class="fc" id="L51">            logger.warn(&quot;Transaction {} involves suspicious account&quot;, transaction.getTransactionId());</span>
+<span class="fc" id="L52">            return true;</span>
+        }
+
+        // 可以添加更多检测规则，如：
+        // - 同一账户短时间内的高频交易
+        // - 异常的交易时间
+        // - 不寻常的地理位置
+        
+<span class="fc" id="L60">        logger.debug(&quot;Transaction {} passed fraud detection&quot;, transaction.getTransactionId());</span>
+<span class="fc" id="L61">        return false;</span>
+    }
+
+    @Override
+    public void handleFraudulentTransaction(Transaction transaction) {
+<span class="fc" id="L66">        logger.info(&quot;Handling fraudulent transaction: {}&quot;, transaction.getTransactionId());</span>
+        
+        // 标记交易为欺诈
+<span class="fc" id="L69">        transaction.setFraudulent(true);</span>
+<span class="fc" id="L70">        transaction.setStatus(&quot;FLAGGED_FOR_REVIEW&quot;);</span>
+        
+        // 记录欺诈事件
+<span class="fc" id="L73">        logFraudEvent(transaction);</span>
+        
+        // 发送欺诈通知
+<span class="fc" id="L76">        sendFraudAlert(transaction);</span>
+        
+        // 在实际系统中，可能还需要执行其他操作，如：
+        // - 阻止交易完成
+        // - 联系客户确认
+        // - 更新风险评分
+<span class="fc" id="L82">    }</span>
+
+    @Override
+    public void sendFraudAlert(Transaction transaction) {
+        // 在实际系统中，这里会集成消息服务，发送通知给相关人员或系统
+<span class="fc" id="L87">        logger.info(&quot;Fraud alert sent for transaction: {} (Amount: {})&quot;,</span>
+<span class="fc" id="L88">                   transaction.getTransactionId(), transaction.getAmount());</span>
+        
+        // 示例：模拟发送通知
+        // notificationService.sendAlert(&quot;Fraud detected&quot;, transaction.toString());
+<span class="fc" id="L92">    }</span>
+
+    private void logFraudEvent(Transaction transaction) {
+        // 记录欺诈事件到日志系统
+<span class="fc" id="L96">        logger.error(&quot;FRAUD_DETECTED: Transaction={}, Amount={}, From={}, To={}&quot;,</span>
+<span class="fc" id="L97">                    transaction.getTransactionId(),</span>
+<span class="fc" id="L98">                    transaction.getAmount(),</span>
+<span class="fc" id="L99">                    transaction.getAccountId(),</span>
+<span class="fc" id="L100">                    transaction.getRecipientAccountId());</span>
+        
+        // 在实际系统中，这里会集成云原生日志服务
+        // logService.logFraudEvent(transaction);
+<span class="fc" id="L104">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

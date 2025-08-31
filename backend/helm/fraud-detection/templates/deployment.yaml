@@ -1,0 +1,170 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "fraud-detection.fullname" . }}
+  labels:
+    {{- include "fraud-detection.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "fraud-detection.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "fraud-detection.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "fraud-detection.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "k8s"
+            - name: JAVA_OPTS
+              value: "-Xms512m -Xmx1024m -XX:+UseG1GC"
+            - name: FRAUD_AMOUNT_THRESHOLD
+              value: {{ .Values.config.fraud.detection.amountThreshold | quote }}
+            - name: FRAUD_SUSPICIOUS_ACCOUNTS
+              value: {{ .Values.config.fraud.detection.suspiciousAccounts | quote }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "fraud-detection.fullname" . }}-secret
+                  key: jwt-secret
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "fraud-detection.fullname" . }}-secret
+                  key: db-username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "fraud-detection.fullname" . }}-secret
+                  key: db-password
+            {{- if .Values.rocketmq.enabled }}
+            - name: ROCKETMQ_ENABLED
+              value: "true"
+            - name: ROCKETMQ_NAME_SERVER
+              value: {{ .Values.rocketmq.nameServer | quote }}
+            - name: ROCKETMQ_PRODUCER_GROUP
+              value: {{ .Values.rocketmq.producer.group | quote }}
+            - name: ROCKETMQ_PRODUCER_TOPIC
+              value: {{ .Values.rocketmq.producer.topic | quote }}
+            - name: ROCKETMQ_CONSUMER_TOPIC
+              value: {{ .Values.rocketmq.consumer.topic | quote }}
+            - name: ROCKETMQ_CONSUMER_GROUP
+              value: {{ .Values.rocketmq.consumer.group | quote }}
+            - name: ROCKETMQ_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "fraud-detection.fullname" . }}-secret
+                  key: rocketmq-access-key
+            - name: ROCKETMQ_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "fraud-detection.fullname" . }}-secret
+                  key: rocketmq-secret-key
+            {{- else }}
+            - name: ROCKETMQ_ENABLED
+              value: "false"
+            {{- end }}
+            {{- if .Values.redis.enabled }}
+            - name: REDIS_ENABLED
+              value: "true"
+            - name: REDIS_HOST
+              value: {{ .Values.config.redis.host | quote }}
+            - name: REDIS_PORT
+              value: {{ .Values.config.redis.port | quote }}
+            {{- if .Values.redis.auth.enabled }}
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "fraud-detection.fullname" . }}-secret
+                  key: redis-password
+            {{- end }}
+            {{- else }}
+            - name: REDIS_ENABLED
+              value: "false"
+            {{- end }}
+            {{- if .Values.aliyun.log.enabled }}
+            - name: ALIYUN_LOG_ENDPOINT
+              value: {{ .Values.aliyun.log.endpoint | quote }}
+            - name: ALIYUN_LOG_PROJECT
+              value: {{ .Values.aliyun.log.project | quote }}
+            - name: ALIYUN_LOG_LOGSTORE
+              value: {{ .Values.aliyun.log.logstore | quote }}
+            - name: ALIYUN_LOG_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "fraud-detection.fullname" . }}-secret
+                  key: aliyun-log-access-key
+            - name: ALIYUN_LOG_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "fraud-detection.fullname" . }}-secret
+                  key: aliyun-log-secret-key
+            {{- end }}
+            - name: JWT_EXPIRATION
+              value: {{ .Values.config.jwt.expiration | quote }}
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            initialDelaySeconds: {{ .Values.healthCheck.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.healthCheck.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.healthCheck.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.healthCheck.livenessProbe.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: {{ .Values.healthCheck.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.healthCheck.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.healthCheck.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.healthCheck.readinessProbe.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "fraud-detection.fullname" . }}-config
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

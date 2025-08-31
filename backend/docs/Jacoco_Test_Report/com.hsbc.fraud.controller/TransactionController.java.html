@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TransactionController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">fraud-detection</a> &gt; <a href="index.source.html" class="el_package">com.hsbc.fraud.controller</a> &gt; <span class="el_source">TransactionController.java</span></div><h1>TransactionController.java</h1><pre class="source lang-java linenums">package com.hsbc.fraud.controller;
+
+import com.hsbc.fraud.model.Transaction;
+import com.hsbc.fraud.model.RiskReason;
+import com.hsbc.fraud.service.RiskReasonService;
+import com.hsbc.fraud.service.TransactionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.regex.Pattern;
+
+@RestController
+@RequestMapping(&quot;/api/transactions&quot;)
+@Tag(name = &quot;Transaction Management&quot;, description = &quot;Operations pertaining to transactions in Fraud Detection System&quot;)
+public class TransactionController {
+
+<span class="fc" id="L34">    private static final Logger logger = LoggerFactory.getLogger(TransactionController.class);</span>
+
+    private final TransactionService transactionService;
+    private final RiskReasonService riskreasonService;
+<span class="fc" id="L38">    private static final Pattern LOG_INJECTION_PATTERN = Pattern.compile(&quot;[\r\n\t]&quot;);</span>
+
+    @Autowired
+<span class="fc" id="L41">    public TransactionController(TransactionService transactionService, RiskReasonService riskreasonService) {</span>
+<span class="fc" id="L42">        this.transactionService = transactionService;</span>
+<span class="fc" id="L43">        this.riskreasonService = riskreasonService;</span>
+<span class="fc" id="L44">    }</span>
+
+    /**
+     * 处理新的交易请求
+     */
+    @PostMapping
+    @PreAuthorize(&quot;hasRole('USER')&quot;)
+    @Operation(summary = &quot;Process a new transaction&quot;, description = &quot;Process a new transaction and detect fraud&quot;)
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = &quot;201&quot;, description = &quot;Transaction processed successfully&quot;),
+        @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Transaction is fraudulent&quot;)
+    })
+    public ResponseEntity&lt;Transaction&gt; processTransaction(
+            @Parameter(description = &quot;Transaction object&quot;, required = true) @RequestBody Transaction transaction) {
+<span class="nc" id="L58">        logger.info(&quot;Received transaction request&quot;);</span>
+        
+        // 生成交易ID（如果没有提供）
+<span class="nc bnc" id="L61" title="All 4 branches missed.">        if (transaction.getTransactionId() == null || transaction.getTransactionId().isEmpty()) {</span>
+<span class="nc" id="L62">            transaction.setTransactionId(UUID.randomUUID().toString());</span>
+        }
+        
+        // 设置时间戳（如果没有提供）
+<span class="nc bnc" id="L66" title="All 2 branches missed.">        if (transaction.getTimestamp() == null) {</span>
+<span class="nc" id="L67">            transaction.setTimestamp(LocalDateTime.now());</span>
+        }
+        
+        // 处理交易
+<span class="nc" id="L71">        Transaction processedTransaction = transactionService.processTransaction(transaction);</span>
+        
+        // 根据交易状态返回相应的HTTP状态码
+<span class="nc bnc" id="L74" title="All 2 branches missed.">        if (processedTransaction.isFraudulent()) {</span>
+<span class="nc" id="L75">            return new ResponseEntity&lt;&gt;(processedTransaction, HttpStatus.FORBIDDEN);</span>
+        } else {
+<span class="nc" id="L77">            return new ResponseEntity&lt;&gt;(processedTransaction, HttpStatus.CREATED);</span>
+        }
+    }
+<span class="nc" id="L80">    public static class FraudulentTransactionWithReason {</span>
+        public Transaction transaction;
+        public List&lt;RiskReason&gt; reasons;
+    }
+    /**
+     * 根据交易ID获取交易详情
+     */
+    @GetMapping(&quot;/{transactionId}&quot;)
+    @PreAuthorize(&quot;hasRole('USER')&quot;)
+    @Operation(summary = &quot;Get transaction by ID&quot;, description = &quot;Retrieve a transaction by its unique identifier&quot;)
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Transaction found&quot;),
+        @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Transaction not found&quot;)
+    })
+    public ResponseEntity&lt;FraudulentTransactionWithReason&gt; getTransactionById(
+            @Parameter(description = &quot;Transaction ID&quot;, required = true) @PathVariable String transactionId) {
+<span class="nc" id="L96">        logger.info(&quot;Request to get transaction by ID: {}&quot;, transactionId);</span>
+        
+<span class="nc" id="L98">        Transaction transaction = transactionService.getTransactionById(transactionId);</span>
+<span class="nc bnc" id="L99" title="All 2 branches missed.">        if (transaction == null) {</span>
+<span class="nc" id="L100">            logger.warn(&quot;Transaction not found: {}&quot;, transactionId);</span>
+<span class="nc" id="L101">            return new ResponseEntity&lt;&gt;(HttpStatus.NOT_FOUND);</span>
+        }
+<span class="nc" id="L103">        List&lt;RiskReason&gt; reasons = null;</span>
+<span class="nc bnc" id="L104" title="All 2 branches missed.">        if (transaction.isFraudulent()) {</span>
+<span class="nc" id="L105">            reasons = riskreasonService.getRiskReasonsByTransactionId(transaction.getId());</span>
+        }
+<span class="nc" id="L107">        FraudulentTransactionWithReason result = new FraudulentTransactionWithReason();</span>
+<span class="nc" id="L108">        result.transaction = transaction;</span>
+<span class="nc" id="L109">        result.reasons = reasons;</span>
+<span class="nc" id="L110">        return new ResponseEntity&lt;&gt;(result, HttpStatus.OK);</span>
+    }
+
+    /**
+     * 获取指定账户的所有交易
+     */
+    @GetMapping(&quot;/account/{accountId}&quot;)
+    @PreAuthorize(&quot;hasRole('USER')&quot;)
+    @Operation(summary = &quot;Get transactions by account ID&quot;, description = &quot;Retrieve all transactions for a specific account&quot;)
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Transactions found&quot;)
+    })
+    public ResponseEntity&lt;List&lt;Transaction&gt;&gt; getTransactionsByAccountId(
+            @Parameter(description = &quot;Account ID&quot;, required = true) @PathVariable String accountId) {
+<span class="nc" id="L124">        logger.info(&quot;Request to get transactions for account: {}&quot;, accountId);</span>
+        
+<span class="nc" id="L126">        List&lt;Transaction&gt; transactions = transactionService.getTransactionsByAccountId(accountId);</span>
+<span class="nc" id="L127">        return new ResponseEntity&lt;&gt;(transactions, HttpStatus.OK);</span>
+    }
+
+    /**
+     * 获取指定时间范围内的交易
+     */
+    @GetMapping(&quot;/time-range&quot;)
+    @PreAuthorize(&quot;hasRole('USER')&quot;)
+    @Operation(summary = &quot;Get transactions by time range&quot;, description = &quot;Retrieve transactions within a specific time range&quot;)
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Transactions found&quot;)
+    })
+    public ResponseEntity&lt;List&lt;Transaction&gt;&gt; getTransactionsByTimeRange(
+            @Parameter(description = &quot;Start time&quot;, required = true) @RequestParam(&quot;start&quot;) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
+            @Parameter(description = &quot;End time&quot;, required = true) @RequestParam(&quot;end&quot;) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end) {
+        
+<span class="nc" id="L143">        logger.info(&quot;Request to get transactions between {} and {}&quot;, start, end);</span>
+        
+<span class="nc" id="L145">        List&lt;Transaction&gt; transactions = transactionService.getTransactionsByTimeRange(start, end);</span>
+<span class="nc" id="L146">        return new ResponseEntity&lt;&gt;(transactions, HttpStatus.OK);</span>
+    }
+
+    /**
+     * 获取所有欺诈交易
+     */
+    @GetMapping(&quot;/fraudulent&quot;)
+    @PreAuthorize(&quot;hasRole('USER')&quot;)
+    @Operation(summary = &quot;Get all fraudulent transactions&quot;, description = &quot;Retrieve all transactions marked as fraudulent&quot;)
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Fraudulent transactions found&quot;)
+    })
+    public ResponseEntity&lt;List&lt;Transaction&gt;&gt; getFraudulentTransactions() {
+<span class="nc" id="L159">        logger.info(&quot;Request to get all fraudulent transactions&quot;);</span>
+        
+<span class="nc" id="L161">        List&lt;Transaction&gt; fraudulentTransactions = transactionService.getFraudulentTransactions();</span>
+<span class="nc" id="L162">        return new ResponseEntity&lt;&gt;(fraudulentTransactions, HttpStatus.OK);</span>
+    }
+
+    /**
+     * 分页获取指定账户的交易
+     */
+    @GetMapping(&quot;/account/{accountId}/paged&quot;)
+    @PreAuthorize(&quot;hasRole('USER')&quot;)
+    @Operation(summary = &quot;Get transactions by account ID with pagination&quot;)
+    public ResponseEntity&lt;Page&lt;Transaction&gt;&gt; getTransactionsByAccountIdPaged(
+            @PathVariable String accountId, Pageable pageable) {
+<span class="nc" id="L173">        logger.info(&quot;Request to get paged transactions for account: {}&quot;, sanitizeInput(accountId));</span>
+<span class="nc" id="L174">        Page&lt;Transaction&gt; transactions = transactionService.getTransactionsByAccountId(accountId, pageable);</span>
+<span class="nc" id="L175">        return ResponseEntity.ok(transactions);</span>
+    }
+
+    /**
+     * 分页获取欺诈交易
+     */
+    @GetMapping(&quot;/fraudulent/paged&quot;)
+    @PreAuthorize(&quot;hasRole('USER')&quot;)
+    @Operation(summary = &quot;Get fraudulent transactions with pagination&quot;)
+    public ResponseEntity&lt;Page&lt;Transaction&gt;&gt; getFraudulentTransactionsPaged(Pageable pageable) {
+<span class="nc" id="L185">        logger.info(&quot;Request to get paged fraudulent transactions&quot;);</span>
+<span class="nc" id="L186">        Page&lt;Transaction&gt; transactions = transactionService.getFraudulentTransactions(pageable);</span>
+<span class="nc" id="L187">        return ResponseEntity.ok(transactions);</span>
+    }
+
+    /**
+     * 异步处理交易
+     */
+    @PostMapping(&quot;/async&quot;)
+    @PreAuthorize(&quot;hasRole('USER')&quot;)
+    @Operation(summary = &quot;Process transaction asynchronously&quot;)
+    public ResponseEntity&lt;String&gt; processTransactionAsync(@RequestBody Transaction transaction) {
+<span class="nc" id="L197">        logger.info(&quot;Received async transaction request&quot;);</span>
+        
+<span class="nc bnc" id="L199" title="All 4 branches missed.">        if (transaction.getTransactionId() == null || transaction.getTransactionId().isEmpty()) {</span>
+<span class="nc" id="L200">            transaction.setTransactionId(UUID.randomUUID().toString());</span>
+        }
+        
+<span class="nc" id="L203">        CompletableFuture&lt;Transaction&gt; future = transactionService.processTransactionAsync(transaction);</span>
+<span class="nc" id="L204">        return ResponseEntity.accepted().body(&quot;Transaction processing started: &quot; + transaction.getTransactionId());</span>
+    }
+
+    private String sanitizeInput(String input) {
+<span class="nc bnc" id="L208" title="All 2 branches missed.">        if (input == null) return null;</span>
+<span class="nc" id="L209">        return LOG_INJECTION_PATTERN.matcher(input).replaceAll(&quot;_&quot;);</span>
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

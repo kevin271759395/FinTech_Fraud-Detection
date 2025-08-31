@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TransactionServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">fraud-detection</a> &gt; <a href="index.source.html" class="el_package">com.hsbc.fraud.service.impl</a> &gt; <span class="el_source">TransactionServiceImpl.java</span></div><h1>TransactionServiceImpl.java</h1><pre class="source lang-java linenums">package com.hsbc.fraud.service.impl;
+
+import com.hsbc.fraud.model.Transaction;
+import com.hsbc.fraud.repository.TransactionRepository;
+import com.hsbc.fraud.service.FraudDetectionService;
+import com.hsbc.fraud.service.TransactionService;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Timer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.regex.Pattern;
+
+@Service
+public class TransactionServiceImpl implements TransactionService {
+
+<span class="fc" id="L26">    private static final Logger logger = LoggerFactory.getLogger(TransactionServiceImpl.class);</span>
+
+    private final TransactionRepository transactionRepository;
+    private final FraudDetectionService fraudDetectionService;
+    private final Counter transactionProcessedCounter;
+    private final Counter fraudulentTransactionCounter;
+    private final Counter normalTransactionCounter;
+    private final Timer transactionProcessingTimer;
+    private final Timer databaseOperationTimer;
+<span class="fc" id="L35">    private static final Pattern LOG_INJECTION_PATTERN = Pattern.compile(&quot;[\r\n\t]&quot;);</span>
+
+    @Autowired
+    public TransactionServiceImpl(TransactionRepository transactionRepository, 
+                                FraudDetectionService fraudDetectionService,
+                                Counter transactionProcessedCounter,
+                                Counter fraudulentTransactionCounter,
+                                Counter normalTransactionCounter,
+                                Timer transactionProcessingTimer,
+<span class="fc" id="L44">                                Timer databaseOperationTimer) {</span>
+<span class="fc" id="L45">        this.transactionRepository = transactionRepository;</span>
+<span class="fc" id="L46">        this.fraudDetectionService = fraudDetectionService;</span>
+<span class="fc" id="L47">        this.transactionProcessedCounter = transactionProcessedCounter;</span>
+<span class="fc" id="L48">        this.fraudulentTransactionCounter = fraudulentTransactionCounter;</span>
+<span class="fc" id="L49">        this.normalTransactionCounter = normalTransactionCounter;</span>
+<span class="fc" id="L50">        this.transactionProcessingTimer = transactionProcessingTimer;</span>
+<span class="fc" id="L51">        this.databaseOperationTimer = databaseOperationTimer;</span>
+<span class="fc" id="L52">    }</span>
+
+    @Override
+    public Transaction processTransaction(Transaction transaction) {
+        try {
+<span class="fc" id="L57">            return transactionProcessingTimer.recordCallable(() -&gt; {</span>
+<span class="fc" id="L58">                logger.info(&quot;Processing transaction: {}&quot;, transaction.getTransactionId());</span>
+                
+                // 检测是否存在欺诈
+<span class="fc" id="L61">                boolean isFraudulent = fraudDetectionService.detectFraud(transaction);</span>
+                
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">                if (isFraudulent) {</span>
+                    // 处理欺诈交易
+<span class="nc" id="L65">                    fraudDetectionService.handleFraudulentTransaction(transaction);</span>
+<span class="nc" id="L66">                    fraudulentTransactionCounter.increment();</span>
+                } else {
+                    // 正常交易处理
+<span class="fc" id="L69">                    transaction.setStatus(&quot;APPROVED&quot;);</span>
+<span class="fc" id="L70">                    logger.debug(&quot;Transaction {} approved&quot;, transaction.getTransactionId());</span>
+<span class="fc" id="L71">                    normalTransactionCounter.increment();</span>
+                }
+                
+                // 保存交易记录
+<span class="fc" id="L75">                Transaction savedTransaction = databaseOperationTimer.recordCallable(() -&gt; </span>
+<span class="fc" id="L76">                    transactionRepository.save(transaction));</span>
+                
+<span class="fc" id="L78">                transactionProcessedCounter.increment();</span>
+<span class="fc" id="L79">                logger.info(&quot;Transaction {} processed and saved with status: {}&quot;, </span>
+<span class="fc" id="L80">                           savedTransaction.getTransactionId(), savedTransaction.getStatus());</span>
+                
+<span class="fc" id="L82">                return savedTransaction;</span>
+            });
+<span class="fc" id="L84">        } catch (Exception e) {</span>
+<span class="fc" id="L85">            throw new RuntimeException(&quot;Error processing transaction&quot;, e);</span>
+        }
+    }
+
+    @Override
+    public Transaction getTransactionById(String transactionId) {
+<span class="fc" id="L91">        logger.debug(&quot;Retrieving transaction by ID: {}&quot;, transactionId);</span>
+<span class="fc" id="L92">        return databaseOperationTimer.record(() -&gt; </span>
+<span class="nc" id="L93">            transactionRepository.findByTransactionId(transactionId));</span>
+    }
+
+    @Override
+    public List&lt;Transaction&gt; getTransactionsByAccountId(String accountId) {
+<span class="fc" id="L98">        logger.debug(&quot;Retrieving transactions for account: {}&quot;, accountId);</span>
+<span class="fc" id="L99">        return transactionRepository.findByAccountId(accountId);</span>
+    }
+
+    @Override
+    public List&lt;Transaction&gt; getTransactionsByTimeRange(LocalDateTime start, LocalDateTime end) {
+<span class="fc" id="L104">        logger.debug(&quot;Retrieving transactions between {} and {}&quot;, start, end);</span>
+<span class="fc" id="L105">        return transactionRepository.findByTimestampBetween(start, end);</span>
+    }
+
+    @Override
+    public List&lt;Transaction&gt; getFraudulentTransactions() {
+<span class="fc" id="L110">        logger.debug(&quot;Retrieving all fraudulent transactions&quot;);</span>
+<span class="fc" id="L111">        return transactionRepository.findByIsFraudulent(true);</span>
+    }
+
+    @Override
+    public Page&lt;Transaction&gt; getTransactionsByAccountId(String accountId, Pageable pageable) {
+<span class="fc" id="L116">        logger.debug(&quot;Retrieving transactions for account: {} with pagination&quot;, sanitizeInput(accountId));</span>
+<span class="fc" id="L117">        return transactionRepository.findByAccountId(accountId, pageable);</span>
+    }
+
+    @Override
+    public Page&lt;Transaction&gt; getTransactionsByTimeRange(LocalDateTime start, LocalDateTime end, Pageable pageable) {
+<span class="nc" id="L122">        logger.debug(&quot;Retrieving transactions between {} and {} with pagination&quot;, start, end);</span>
+<span class="nc" id="L123">        return transactionRepository.findByTimestampBetween(start, end, pageable);</span>
+    }
+
+    @Override
+    public Page&lt;Transaction&gt; getFraudulentTransactions(Pageable pageable) {
+<span class="fc" id="L128">        logger.debug(&quot;Retrieving fraudulent transactions with pagination&quot;);</span>
+<span class="fc" id="L129">        return transactionRepository.findByIsFraudulent(true, pageable);</span>
+    }
+
+    @Override
+    @Async
+    public CompletableFuture&lt;Transaction&gt; processTransactionAsync(Transaction transaction) {
+<span class="fc" id="L135">        logger.info(&quot;Processing transaction asynchronously: {}&quot;, sanitizeInput(transaction.getTransactionId()));</span>
+<span class="fc" id="L136">        Transaction result = processTransaction(transaction);</span>
+<span class="fc" id="L137">        return CompletableFuture.completedFuture(result);</span>
+    }
+
+    @Override
+    @Async
+    public CompletableFuture&lt;Void&gt; logTransactionAsync(String transactionId, String message) {
+<span class="fc" id="L143">        logger.info(&quot;Transaction log: {} - {}&quot;, sanitizeInput(transactionId), sanitizeInput(message));</span>
+<span class="fc" id="L144">        return CompletableFuture.completedFuture(null);</span>
+    }
+
+    private String sanitizeInput(String input) {
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">        if (input == null) return null;</span>
+<span class="fc" id="L149">        return LOG_INJECTION_PATTERN.matcher(input).replaceAll(&quot;_&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

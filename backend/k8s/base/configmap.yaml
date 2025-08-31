@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fraud-detection-config
+  labels:
+    app: fraud-detection
+data:
+  application-k8s.yml: |
+    server:
+      port: 8080
+      shutdown: graceful
+    
+    spring:
+      application:
+        name: fraud-detection
+      
+      # Database configuration for K8s
+      datasource:
+        url: jdbc:mysql://mysql-service:3306/fraud_detection?useSSL=false&serverTimezone=UTC
+        username: ${DB_USERNAME:fraud_user}
+        password: ${DB_PASSWORD:fraud_password}
+        driver-class-name: com.mysql.cj.jdbc.Driver
+        hikari:
+          maximum-pool-size: 20
+          minimum-idle: 5
+          connection-timeout: 30000
+          idle-timeout: 600000
+          max-lifetime: 1800000
+      
+      jpa:
+        database-platform: org.hibernate.dialect.MySQL8Dialect
+        hibernate:
+          ddl-auto: validate
+        show-sql: false
+        properties:
+          hibernate:
+            format_sql: false
+            use_sql_comments: false
+    
+    # Fraud detection configuration
+    fraud:
+      detection:
+        amount-threshold: ${FRAUD_AMOUNT_THRESHOLD:10000.0}
+        suspicious-accounts: ${FRAUD_SUSPICIOUS_ACCOUNTS:SUSP001,SUSP002,SUSP003}
+    
+    # Redis configuration
+    spring:
+      redis:
+        enabled: ${REDIS_ENABLED:true}
+        host: ${REDIS_HOST:redis-service}
+        port: ${REDIS_PORT:6379}
+        password: ${REDIS_PASSWORD:}
+        timeout: 2000ms
+        jedis:
+          pool:
+            max-active: 20
+            max-idle: 8
+            min-idle: 2
+    
+    # Message Queue configuration
+    rocketmq:
+      enabled: ${ROCKETMQ_ENABLED:true}
+      name-server: ${ROCKETMQ_NAME_SERVER:rocketmq-nameserver:9876}
+      producer:
+        topic: ${ROCKETMQ_TOPIC:fraud-detection}
+      consumer:
+        group: ${ROCKETMQ_CONSUMER_GROUP:fraud-detection-group}
+    
+    # Logging configuration
+    logging:
+      level:
+        com.hsbc.fraud: INFO
+        org.springframework.security: WARN
+        org.hibernate: WARN
+      pattern:
+        console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level [%X{traceId},%X{spanId}] %logger{36} - %msg%n"
+    
+    # Management endpoints
+    management:
+      endpoints:
+        web:
+          exposure:
+            include: health,info,metrics,prometheus
+      endpoint:
+        health:
+          show-details: always
+          probes:
+            enabled: true
+      metrics:
+        export:
+          prometheus:
+            enabled: true
+    
+    # Security configuration
+    jwt:
+      secret: ${JWT_SECRET:mySecretKey}
+      expiration: ${JWT_EXPIRATION:86400000}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: fraud-detection-secrets
+  labels:
+    app: fraud-detection
+type: Opaque
+data:
+  # Base64 encoded values
+  db-username: ZnJhdWRfdXNlcg==  # fraud_user
+  db-password: ZnJhdWRfcGFzc3dvcmQ=  # fraud_password
+  jwt-secret: bXlTZWNyZXRLZXlGb3JGcmF1ZERldGVjdGlvbg==  # mySecretKeyForFraudDetection
+  redis-password: cmVkaXNwYXNzd29yZA==  # redispassword

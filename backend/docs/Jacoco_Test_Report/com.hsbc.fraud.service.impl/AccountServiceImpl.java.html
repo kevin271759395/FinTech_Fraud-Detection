@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AccountServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">fraud-detection</a> &gt; <a href="index.source.html" class="el_package">com.hsbc.fraud.service.impl</a> &gt; <span class="el_source">AccountServiceImpl.java</span></div><h1>AccountServiceImpl.java</h1><pre class="source lang-java linenums">package com.hsbc.fraud.service.impl;
+
+import com.hsbc.fraud.model.Account;
+import com.hsbc.fraud.repository.AccountRepository;
+import com.hsbc.fraud.service.AccountService;
+import com.hsbc.fraud.service.CacheService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+
+@Service
+<span class="fc" id="L12">public class AccountServiceImpl implements AccountService {</span>
+
+    @Autowired
+    private AccountRepository accountRepository;
+
+    @Autowired(required = false)
+    private CacheService cacheService;
+
+    @Override
+    public Account getAccountInfo(String accountId) {
+        // Try cache first if Redis is enabled
+<span class="nc bnc" id="L23" title="All 2 branches missed.">        if (cacheService != null) {</span>
+<span class="nc" id="L24">            Account cached = cacheService.getAccountInfo(accountId);</span>
+<span class="nc bnc" id="L25" title="All 2 branches missed.">            if (cached != null) {</span>
+<span class="nc" id="L26">                return cached;</span>
+            }
+        }
+
+        // Fallback to database
+<span class="nc" id="L31">        Account account = accountRepository.findByAccountId(accountId);</span>
+        
+        // Cache the result if Redis is enabled
+<span class="nc bnc" id="L34" title="All 4 branches missed.">        if (account != null &amp;&amp; cacheService != null) {</span>
+<span class="nc" id="L35">            cacheService.cacheAccountInfo(account.getAccountId(), account.getName(), account.getEmail());</span>
+        }
+        
+<span class="nc" id="L38">        return account;</span>
+    }
+
+    @Override
+    public Account saveAccount(Account account) {
+<span class="nc" id="L43">        Account saved = accountRepository.save(account);</span>
+        
+        // Update cache if Redis is enabled
+<span class="nc bnc" id="L46" title="All 4 branches missed.">        if (cacheService != null &amp;&amp; saved.getAccountId() != null) {</span>
+<span class="nc" id="L47">            cacheService.cacheAccountInfo(saved.getAccountId(), saved.getName(), saved.getEmail());</span>
+        }
+        
+<span class="nc" id="L50">        return saved;</span>
+    }
+
+    @Override
+    public Account updateAccount(Account account) {
+<span class="nc" id="L55">        Account updated = accountRepository.save(account);</span>
+        
+        // Update cache if Redis is enabled
+<span class="nc bnc" id="L58" title="All 4 branches missed.">        if (cacheService != null &amp;&amp; updated.getAccountId() != null) {</span>
+<span class="nc" id="L59">            cacheService.cacheAccountInfo(updated.getAccountId(), updated.getName(), updated.getEmail());</span>
+        }
+        
+<span class="nc" id="L62">        return updated;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

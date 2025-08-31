@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: hsbc-fraud-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password_123
+      MYSQL_DATABASE: hsbc_fraud_detection
+      MYSQL_USER: fraud_user
+      MYSQL_PASSWORD: secure_password@fraud_hsbc
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./create_db.sql:/docker-entrypoint-initdb.d/01-create_db.sql
+      - ./schema.sql:/docker-entrypoint-initdb.d/02-schema.sql
+      - ./init_data.sql:/docker-entrypoint-initdb.d/03-init_data.sql
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    networks:
+      - fraud-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: hsbc-fraud-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - fraud-network
+
+volumes:
+  mysql_data:
+  redis_data:
+
+networks:
+  fraud-network:
+    driver: bridge

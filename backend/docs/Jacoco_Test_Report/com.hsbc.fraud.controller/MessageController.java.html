@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MessageController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">fraud-detection</a> &gt; <a href="index.source.html" class="el_package">com.hsbc.fraud.controller</a> &gt; <span class="el_source">MessageController.java</span></div><h1>MessageController.java</h1><pre class="source lang-java linenums">package com.hsbc.fraud.controller;
+
+import com.hsbc.fraud.integration.MessageQueueService;
+import com.hsbc.fraud.model.Transaction;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping(&quot;/api/messages&quot;)
+@Tag(name = &quot;Message Queue Management&quot;, description = &quot;Operations for sending transactions to message queue&quot;)
+<span class="fc" id="L21">public class MessageController {</span>
+
+<span class="fc" id="L23">    private static final Logger logger = LoggerFactory.getLogger(MessageController.class);</span>
+
+    @Autowired
+    private MessageQueueService messageQueueService;
+
+<span class="fc" id="L28">    private final ObjectMapper objectMapper = new ObjectMapper();</span>
+
+    /**
+     * 发送交易到消息队列
+     */
+    @PostMapping(&quot;/transaction&quot;)
+    @PreAuthorize(&quot;hasRole('USER')&quot;)
+    @Operation(summary = &quot;Send transaction to message queue&quot;, description = &quot;Send a transaction to message queue for processing&quot;)
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Message sent successfully&quot;),
+        @ApiResponse(responseCode = &quot;500&quot;, description = &quot;Failed to send message&quot;)
+    })
+    public ResponseEntity&lt;String&gt; sendTransactionMessage(@RequestBody Transaction transaction) {
+        try {
+<span class="nc" id="L42">            String messageBody = objectMapper.writeValueAsString(transaction);</span>
+<span class="nc" id="L43">            boolean success = messageQueueService.sendMessage(messageBody, transaction.getTransactionId());</span>
+            
+<span class="nc bnc" id="L45" title="All 2 branches missed.">            if (success) {</span>
+<span class="nc" id="L46">                logger.info(&quot;Transaction message sent successfully: {}&quot;, transaction.getTransactionId());</span>
+<span class="nc" id="L47">                return ResponseEntity.ok(&quot;Transaction message sent successfully&quot;);</span>
+            } else {
+<span class="nc" id="L49">                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)</span>
+<span class="nc" id="L50">                    .body(&quot;Failed to send transaction message&quot;);</span>
+            }
+<span class="nc" id="L52">        } catch (Exception e) {</span>
+<span class="nc" id="L53">            logger.error(&quot;Error sending transaction message&quot;, e);</span>
+<span class="nc" id="L54">            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)</span>
+<span class="nc" id="L55">                .body(&quot;Error sending transaction message: &quot; + e.getMessage());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>
