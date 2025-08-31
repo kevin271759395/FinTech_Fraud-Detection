@@ -9,7 +9,7 @@
     <property name="SESSIONNAME" value="Console"/>
     <property name="ALLUSERSPROFILE" value="C:\ProgramData"/>
     <property name="sun.arch.data.model" value="64"/>
-    <property name="ALIYUN_LOG_SECRET_KEY" value="r8k4Y8muHQSj9OMt6zmAIE7EkRnPjn"/>
+    <property name="ALIYUN_LOG_SECRET_KEY" value="yyyyyyyyy"/>
     <property name="VSCODE_PID" value="50716"/>
     <property name="PROGRAMFILES" value="C:\Program Files"/>
     <property name="java.vendor.url" value="http://www.azul.com/"/>
@@ -120,7 +120,7 @@
     <property name="IPEX_LLM_MODEL_SOURCE" value="modelscope"/>
     <property name="surefire.real.class.path" value="C:\Users\Zhenwu Z Huang\AppData\Local\Temp\surefire16535532095709796502\surefirebooter-20250830233740979_3.jar"/>
     <property name="LOCALAPPDATA" value="C:\Users\Zhenwu Z Huang\AppData\Local"/>
-    <property name="ALIYUN_LOG_ACCESS_KEY" value="LTAI5tPmpEcdTFsiN5HPXJMK"/>
+    <property name="ALIYUN_LOG_ACCESS_KEY" value="xxxxxxxxx"/>
     <property name="VSCODE_L10N_BUNDLE_LOCATION" value="file:///c%3A/Users/Zhenwu%20Z%20Huang/.vscode/extensions/ms-ceintl.vscode-language-pack-zh-hans-1.103.2025081309/translations/extensions/vscode.json-language-features.i18n.json"/>
     <property name="COMMONPROGRAMFILES(X86)" value="C:\Program Files (x86)\Common Files"/>
     <property name="USERDOMAIN" value="CN"/>
