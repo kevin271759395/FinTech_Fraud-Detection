@@ -10,9 +10,9 @@ keywords:
   - real-time
   - java
   - spring-boot
-home: https://github.com/hsbc/fraud-detection
+home: https://github.com/kevin271759395/HSBC
 sources:
-  - https://github.com/hsbc/fraud-detection
+  - https://github.com/kevin271759395/HSBC
 maintainers:
   - name: HSBC Team
     email: fraud-detection@hsbc.com
