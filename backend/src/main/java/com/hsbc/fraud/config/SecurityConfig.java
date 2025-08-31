@@ -1,7 +1,7 @@
 package com.hsbc.fraud.config;
 
 import com.hsbc.fraud.security.JwtAuthenticationFilter;
-import com.hsbc.fraud.service.UserDetailsServiceImpl;
+import com.hsbc.fraud.service.impl.UserDetailsServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
